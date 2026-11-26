@@ -17,17 +17,18 @@
         "rule": {
           "interval": [
             {
-              "triggerAtHour": 8
+              "field": "hours",
+              "hoursInterval": 1
             }
           ]
         }
       },
-      "name": "Todo dia às 8h",
+      "name": "A cada hora",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        0,
-        300
+        -220,
+        220
       ]
     },
     {
@@ -40,14 +41,26 @@
       "type": "n8n-nodes-base.n8nTrigger",
       "typeVersion": 1,
       "position": [
+        -220,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });\nif ($getWorkflowStaticData('global').ultimoDia === hoje) return [];\nreturn $input.all();"
+      },
+      "name": "Uma vez por dia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
         0,
-        480
+        300
       ]
     },
     {
       "parameters": {
         "method": "GET",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages?q=in:inbox%20newer_than:3d%20-from:me&maxResults=200",
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages?q=in:inbox%20newer_than:5d%20-from:me&maxResults=200",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "gmailOAuth2",
         "options": {}
@@ -144,12 +157,12 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
+      "maxTries": 5,
       "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "jsCode": "const ETIQUETAS = {\"processo_seletivo\": \"Label_2\", \"vaga_relevante\": \"Label_3\", \"vaga_fora_perfil\": \"Label_4\", \"estudos\": \"Label_5\", \"financeiro\": \"Label_6\", \"promocoes\": \"Label_7\", \"redes_sociais\": \"Label_8\", \"outros\": \"Label_9\"};\nconst NOMES = { processo_seletivo: '🔴 Processo seletivo', vaga_relevante: '🟢 Vaga relevante', vaga_fora_perfil: '⚪ Vaga fora do perfil', estudos: '📚 Estudos', financeiro: '💰 Financeiro', promocoes: '🛍️ Promoções', redes_sociais: '👥 Redes sociais', outros: '📦 Outros' };\nconst emails = $('Montar lista').first().json.emails;\nconst resposta = JSON.parse($input.first().json.candidates[0].content.parts[0].text);\nconst porN = Object.fromEntries(resposta.map(r => [r.n, r]));\nfor (const e of emails) {\n  const r = porN[e.n] || {};\n  e.categoria = ETIQUETAS[r.categoria] ? r.categoria : 'outros'; // sem resposta do modelo -> Outros\n  e.prazo = r.prazo || ''; e.resumo = r.resumo || '';\n}\nconst grupos = Object.keys(ETIQUETAS)\n  .map(c => ({ labelId: ETIQUETAS[c], ids: emails.filter(e => e.categoria === c).map(e => e.id) }))\n  .filter(g => g.ids.length);\n\nconst esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst link = e => `https://mail.google.com/mail/u/0/#all/${e.id}`;\nconst linha = e => `<li><a href=\"${link(e)}\">${esc(e.assunto || '(sem assunto)')}</a> <small>— ${esc(e.de.replace(/<.*>/, '').trim())}</small>`\n  + (e.prazo ? ` <b style=\"color:#c00\">⏰ ${esc(e.prazo)}</b>` : '') + (e.resumo ? `<br><small>${esc(e.resumo)}</small>` : '') + '</li>';\nconst secao = (c, titulo) => {\n  const lista = emails.filter(e => e.categoria === c);\n  return lista.length ? `<h3>${titulo}</h3><ul>${lista.map(linha).join('')}</ul>` : '';\n};\nconst contagem = Object.keys(NOMES).map(c => [c, emails.filter(e => e.categoria === c).length]).filter(([, q]) => q)\n  .map(([c, q]) => `<li>${NOMES[c]}: ${q}</li>`).join('');\nconst html = secao('processo_seletivo', '🔴 Ação necessária (processos seletivos)')\n  + secao('vaga_relevante', '🟢 Vagas no seu perfil')\n  + `<h3>📊 Todos os ${emails.length} e-mails novos</h3><ul>${contagem}</ul>`\n  + '<p><small>Gerado pelo seu fluxo do n8n. Os e-mails ficaram com as etiquetas da pasta IA no Gmail.</small></p>';\n\nconst hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });\nconst urgentes = emails.filter(e => e.categoria === 'processo_seletivo').length;\nconst assunto = `📬 Resumo dos e-mails ${hoje}` + (urgentes ? ` — ${urgentes} de processo seletivo` : '');\nconst b64 = s => Buffer.from(s, 'utf8').toString('base64');\nconst mime = [`To: seu-email@gmail.com`, `Subject: =?UTF-8?B?${b64(assunto)}?=`, 'MIME-Version: 1.0',\n  'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html)].join('\\r\\n');\nreturn [{ json: { grupos, raw: Buffer.from(mime, 'utf8').toString('base64url') } }];"
+        "jsCode": "const ETIQUETAS = {\"processo_seletivo\": \"Label_2\", \"vaga_relevante\": \"Label_3\", \"vaga_fora_perfil\": \"Label_4\", \"estudos\": \"Label_5\", \"financeiro\": \"Label_6\", \"promocoes\": \"Label_7\", \"redes_sociais\": \"Label_8\", \"outros\": \"Label_9\"};\nconst NOMES = { processo_seletivo: '🔴 Processo seletivo', vaga_relevante: '🟢 Vaga relevante', vaga_fora_perfil: '⚪ Vaga fora do perfil', estudos: '📚 Estudos', financeiro: '💰 Financeiro', promocoes: '🛍️ Promoções', redes_sociais: '👥 Redes sociais', outros: '📦 Outros' };\nconst emails = $('Montar lista').first().json.emails;\nconst resposta = JSON.parse($input.first().json.candidates[0].content.parts[0].text);\nconst porN = Object.fromEntries(resposta.map(r => [r.n, r]));\nfor (const e of emails) {\n  const r = porN[e.n] || {};\n  e.categoria = ETIQUETAS[r.categoria] ? r.categoria : 'outros'; // sem resposta do modelo -> Outros\n  e.prazo = r.prazo || ''; e.resumo = r.resumo || '';\n}\nconst grupos = Object.keys(ETIQUETAS)\n  .map(c => ({ labelId: ETIQUETAS[c], ids: emails.filter(e => e.categoria === c).map(e => e.id) }))\n  .filter(g => g.ids.length);\n\nconst esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst link = e => `https://mail.google.com/mail/u/0/#all/${e.id}`;\nconst linha = e => `<li><a href=\"${link(e)}\">${esc(e.assunto || '(sem assunto)')}</a> <small>— ${esc(e.de.replace(/<.*>/, '').trim())}</small>`\n  + (e.prazo ? ` <b style=\"color:#c00\">⏰ ${esc(e.prazo)}</b>` : '') + (e.resumo ? `<br><small>${esc(e.resumo)}</small>` : '') + '</li>';\nconst secao = (c, titulo) => {\n  const lista = emails.filter(e => e.categoria === c);\n  return lista.length ? `<h3>${titulo}</h3><ul>${lista.map(linha).join('')}</ul>` : '';\n};\nconst contagem = Object.keys(NOMES).map(c => [c, emails.filter(e => e.categoria === c).length]).filter(([, q]) => q)\n  .map(([c, q]) => `<li>${NOMES[c]}: ${q}</li>`).join('');\nconst html = secao('processo_seletivo', '🔴 Ação necessária (processos seletivos)')\n  + secao('vaga_relevante', '🟢 Vagas no seu perfil')\n  + `<h3>📊 Todos os ${emails.length} e-mails novos</h3><ul>${contagem}</ul>`\n  + '<p><small>Gerado pelo seu fluxo do n8n. Os e-mails ficaram com as etiquetas da pasta IA no Gmail.</small></p>';\n\nconst hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });\n$getWorkflowStaticData('global').ultimoDia = hoje; // só chega aqui se o Gemini respondeu\nconst urgentes = emails.filter(e => e.categoria === 'processo_seletivo').length;\nconst assunto = `📬 Resumo dos e-mails ${hoje}` + (urgentes ? ` — ${urgentes} de processo seletivo` : '');\nconst b64 = s => Buffer.from(s, 'utf8').toString('base64');\nconst mime = [`To: seu-email@gmail.com`, `Subject: =?UTF-8?B?${b64(assunto)}?=`, 'MIME-Version: 1.0',\n  'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html)].join('\\r\\n');\nreturn [{ json: { grupos, raw: Buffer.from(mime, 'utf8').toString('base64url') } }];"
       },
       "name": "Interpretar",
       "type": "n8n-nodes-base.code",
@@ -234,11 +247,11 @@
         ]
       ]
     },
-    "Todo dia às 8h": {
+    "A cada hora": {
       "main": [
         [
           {
-            "node": "Listar e-mails novos",
+            "node": "Uma vez por dia",
             "type": "main",
             "index": 0
           }
@@ -246,6 +259,17 @@
       ]
     },
     "Quando o n8n liga": {
+      "main": [
+        [
+          {
+            "node": "Uma vez por dia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Uma vez por dia": {
       "main": [
         [
           {

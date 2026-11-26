@@ -34,7 +34,12 @@ Categorias:
 prazo: data e hora limite citada no e-mail no formato dd/mm/aaaa hh:mm (ou só a data); vazio se não houver.
 resumo: só para processo_seletivo e vaga_relevante, uma frase curta dizendo o que fazer ou qual é a vaga; vazio nas outras."""
 
-SEPARAR_IDS = "return ($input.first().json.messages || []).map(m => ({ json: { id: m.id } }));"
+# O dia só é marcado como feito no nó Interpretar: se o Gemini falhar, a próxima hora tenta de novo.
+UMA_VEZ_POR_DIA = """const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+if ($getWorkflowStaticData('global').ultimoDia === hoje) return [];
+return $input.all();"""
+
+SEPARAR_IDS ="return ($input.first().json.messages || []).map(m => ({ json: { id: m.id } }));"
 
 MONTAR_LISTA = """const NOSSAS = %s;
 const MAX = 100; // shortcut: até 100 e-mails por execução, o resto fica para a próxima
@@ -87,6 +92,7 @@ const html = secao('processo_seletivo', '🔴 Ação necessária (processos sele
   + '<p><small>Gerado pelo seu fluxo do n8n. Os e-mails ficaram com as etiquetas da pasta IA no Gmail.</small></p>';
 
 const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+$getWorkflowStaticData('global').ultimoDia = hoje; // só chega aqui se o Gemini respondeu
 const urgentes = emails.filter(e => e.categoria === 'processo_seletivo').length;
 const assunto = `📬 Resumo dos e-mails ${hoje}` + (urgentes ? ` — ${urgentes} de processo seletivo` : '');
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
@@ -119,17 +125,20 @@ ler['parameters']['options'] = {'batching': {'batch': {'batchSize': 20, 'batchIn
 
 nos = [
     {'parameters': {}, 'name': 'Testar agora', 'type': 'n8n-nodes-base.manualTrigger', 'typeVersion': 1, 'position': [0, 120]},
-    {'parameters': {'rule': {'interval': [{'triggerAtHour': 8}]}}, 'name': 'Todo dia às 8h',
-     'type': 'n8n-nodes-base.scheduleTrigger', 'typeVersion': 1.2, 'position': [0, 300]},
+    # O PC nem sempre está ligado num horário fixo: roda ao ligar o n8n e confere a cada hora,
+    # mas só processa uma vez por dia (o nó "Uma vez por dia" barra as repetições).
+    {'parameters': {'rule': {'interval': [{'field': 'hours', 'hoursInterval': 1}]}}, 'name': 'A cada hora',
+     'type': 'n8n-nodes-base.scheduleTrigger', 'typeVersion': 1.2, 'position': [-220, 220]},
     {'parameters': {'events': ['init']}, 'name': 'Quando o n8n liga', 'type': 'n8n-nodes-base.n8nTrigger',
-     'typeVersion': 1, 'position': [0, 480]},
-    http('Listar e-mails novos', [220, 300], 'GET', G + '?q=in:inbox%20newer_than:3d%20-from:me&maxResults=200', GMAIL),
+     'typeVersion': 1, 'position': [-220, 400]},
+    codigo('Uma vez por dia', [0, 300], UMA_VEZ_POR_DIA),
+    http('Listar e-mails novos', [220, 300], 'GET', G + '?q=in:inbox%20newer_than:5d%20-from:me&maxResults=200', GMAIL),
     codigo('Separar ids', [440, 300], SEPARAR_IDS),
     ler,
     codigo('Montar lista', [1100, 300], MONTAR_LISTA),
     http('Classificar com Gemini', [1320, 300], 'POST',
          f'https://generativelanguage.googleapis.com/v1beta/models/{MODELO}:generateContent', GEMINI,
-         '={{ JSON.stringify($json.corpo) }}', {'retryOnFail': True, 'maxTries': 3, 'waitBetweenTries': 5000}),
+         '={{ JSON.stringify($json.corpo) }}', {'retryOnFail': True, 'maxTries': 5, 'waitBetweenTries': 5000}),  # 5 e 5 s são os máximos do n8n
     codigo('Interpretar', [1540, 300], INTERPRETAR),
     codigo('Separar etiquetas', [1760, 200], SEPARAR_GRUPOS),
     http('Aplicar etiqueta', [1980, 200], 'POST', G + '/batchModify', GMAIL,
@@ -147,8 +156,8 @@ fluxo = {
     'id': 'organizarEmailsIA',  # o import do n8n exige id fixo
     'name': 'Organizar e-mails com IA',
     'nodes': nos,
-    'connections': liga(('Testar agora', 'Listar e-mails novos'), ('Todo dia às 8h', 'Listar e-mails novos'),
-                        ('Quando o n8n liga', 'Listar e-mails novos'), ('Listar e-mails novos', 'Separar ids'),
+    'connections': liga(('Testar agora', 'Listar e-mails novos'), ('A cada hora', 'Uma vez por dia'), ('Quando o n8n liga', 'Uma vez por dia'),
+                        ('Uma vez por dia', 'Listar e-mails novos'), ('Listar e-mails novos', 'Separar ids'),
                         ('Separar ids', 'Ler remetente e assunto'), ('Ler remetente e assunto', 'Montar lista'),
                         ('Montar lista', 'Classificar com Gemini'), ('Classificar com Gemini', 'Interpretar'),
                         ('Interpretar', 'Separar etiquetas'), ('Interpretar', 'Enviar resumo'),

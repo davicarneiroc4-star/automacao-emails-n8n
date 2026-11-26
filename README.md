@@ -25,7 +25,7 @@ Recebo cerca de **40 e-mails por dia**: alertas de vagas (a maioria fora do perf
 
 ```mermaid
 flowchart LR
-    A[Todo dia às 8h<br>ou quando o n8n liga] --> B[Gmail API<br>e-mails dos últimos 3 dias<br>ainda sem etiqueta]
+    A[Quando o n8n liga<br>e a cada hora,<br>1 vez por dia] --> B[Gmail API<br>e-mails dos últimos 5 dias<br>ainda sem etiqueta]
     B --> C[Remetente, assunto<br>e trecho de cada e-mail]
     C --> D[Gemini<br>1 chamada classifica todos<br>resposta em JSON]
     D --> E[Gmail API<br>aplica as etiquetas]
@@ -46,7 +46,8 @@ flowchart LR
 ### Decisões de projeto
 
 - **Uma chamada ao Gemini por execução**, com todos os e-mails juntos e `responseSchema`. A resposta já vem em JSON válido, com categorias de uma lista fechada, e cabe com folga no plano gratuito.
-- **Não reclassifica:** e-mails que já têm uma etiqueta da pasta IA são ignorados. Se o PC ficar desligado, a próxima execução pega o que ficou para trás (até 3 dias).
+- **Não reclassifica:** e-mails que já têm uma etiqueta da pasta IA são ignorados. Se o PC ficar desligado, a próxima execução pega o que ficou para trás (até 5 dias).
+- **Roda uma vez por dia, quando o PC estiver ligado:** o fluxo dispara quando o n8n liga e confere a cada hora, mas só processa uma vez por dia. O dia só conta como feito se o Gemini responder; se ele estiver sobrecarregado (erro 503), a hora seguinte tenta de novo.
 - **Nada é apagado nem arquivado.** O fluxo só adiciona etiquetas.
 - **Proteção contra instruções escondidas:** o conteúdo dos e-mails vai para o modelo como dado JSON, com a ordem de ignorar qualquer instrução escrita dentro deles. Na pior das hipóteses, um e-mail malicioso só consegue mudar a própria etiqueta.
 - **Limite da API do Gmail respeitado:** as leituras vão em lotes de 20 por segundo.
