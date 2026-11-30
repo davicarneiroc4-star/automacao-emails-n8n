@@ -10,7 +10,8 @@ Recebo cerca de **40 e-mails por dia**: alertas de vagas (a maioria fora do perf
 
 ## O resultado
 
-- Na primeira execução, **93 e-mails** dos últimos 3 dias foram classificados e etiquetados em **17 segundos**.
+- **Em 9 dias de uso (21 a 30/11/2026), 422 e-mails** foram classificados e etiquetados sozinhos, uma média de cerca de 47 por dia, contados no histórico de execuções do n8n.
+- Na primeira execução, **93 e-mails** dos últimos 3 dias foram classificados em **17 segundos**.
 - Todo dia chega um resumo com os prazos de processos seletivos, as vagas no meu perfil e a contagem por categoria (prévia na imagem do topo).
 
   <details>
@@ -19,7 +20,7 @@ Recebo cerca de **40 e-mails por dia**: alertas de vagas (a maioria fora do perf
   <img src="imagens/resumo_exemplo.png" width="520" alt="Exemplo do e-mail de resumo diário">
   </details>
 
-- **Tempo economizado (estimativa):** 15 min/dia, cerca de 1h45 por semana ou 90h por ano. O n8n soma esse valor a cada execução no painel *Time saved*.
+- **Tempo economizado (estimativa):** 15 min/dia, cerca de 1h45 por semana ou 90h por ano.
 
 ## Como funciona
 
@@ -72,7 +73,7 @@ O fluxo fica em [`organizar-emails.json`](organizar-emails.json) e é gerado por
 
 - Roda no meu PC: só funciona com o computador ligado e o n8n aberto.
 - Até 100 e-mails por execução; o resto fica para a próxima.
-- Com o app OAuth em modo de teste, o Google pede login de novo a cada 7 dias. Para uso contínuo, é preciso publicar o app.
+- Com o app OAuth em modo de teste, o Google pede login de novo a cada 7 dias (aconteceu aqui em 25/11). Para uso contínuo, é preciso publicar o app, com uma [política de privacidade](PRIVACIDADE.md).
 - **Privacidade:** remetente, assunto e um trecho de até 300 caracteres de cada e-mail são enviados ao Gemini. No plano gratuito, o Google pode usar esses dados para melhorar os modelos dele.
 
 ## Tecnologias
